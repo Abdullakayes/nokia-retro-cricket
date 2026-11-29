@@ -134,13 +134,14 @@
     .status-strip {
       padding: 7px 10px;
       border-top: 2px solid var(--lcd-dark);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 800;
       text-align: center;
-      min-height: 34px;
+      min-height: 36px;
       display: flex;
       align-items: center;
       justify-content: center;
+      line-height: 1.25;
     }
 
     .keypad {
@@ -318,32 +319,40 @@
       const BALLS_PER_OVER = 6;
       const MAX_WICKETS = 3;
 
-      // Vertical straight pitch geometry
-      const TOP_CREASE_Y = 58;
+      const TOP_CREASE_Y = 62;
       const BOT_CREASE_Y = 172;
-      const PITCH_CENTER_X = 160;
-      const BOWLER_HOME_X = 160;
-      const BOWLER_HOME_Y = 32;
-      const BATTER_HOME_X = 148;
+      const PITCH_CENTER_X = 152;
+      const BOWLER_HOME_X = 152;
+      const BOWLER_HOME_Y = 36;
+      const BATTER_HOME_X = 140;
       const BATTER_HOME_Y = 174;
-      const RUNNER_HOME_X = 178;
-      const RUNNER_HOME_Y = 58;
+      const RUNNER_HOME_X = 168;
+      const RUNNER_HOME_Y = 62;
 
-      // Corner circular radar / field map config (top-right corner)
-      const RADAR_CX = 282;
-      const RADAR_CY = 46;
-      const RADAR_R = 29;
+      const RADAR_CX = 284;
+      const RADAR_CY = 45;
+      const RADAR_R = 28;
 
-      // Normalized field positions (-1 to +1 relative to radar radius)
+      function createFielders() {
+        return [
+          { hx: 76, hy: 86, x: 76, y: 86 },
+          { hx: 224, hy: 88, x: 224, y: 88 },
+          { hx: 64, hy: 138, x: 64, y: 138 },
+          { hx: 226, hy: 142, x: 226, y: 142 },
+          { hx: 98, hy: 196, x: 98, y: 196 },
+          { hx: 204, hy: 196, x: 204, y: 196 }
+        ];
+      }
+
       const FIELDER_SPOTS = [
-        { x: 0, y: -0.78 },    // Bowler / straight up
-        { x: 0, y: 0.82 },     // Keeper / straight down
-        { x: -0.65, y: -0.35 },// Point / off-side square
-        { x: 0.65, y: -0.35 }, // Cover / leg-side square
-        { x: -0.72, y: 0.25 }, // Slip / gully / deep off
-        { x: 0.72, y: 0.25 },  // Mid-wicket / deep leg
-        { x: -0.38, y: -0.72 },// Third man / fine leg
-        { x: 0.38, y: 0.72 }   // Long on / fine
+        { x: 0, y: -0.78 },
+        { x: 0, y: 0.82 },
+        { x: -0.65, y: -0.35 },
+        { x: 0.65, y: -0.35 },
+        { x: -0.72, y: 0.25 },
+        { x: 0.72, y: 0.25 },
+        { x: -0.38, y: -0.72 },
+        { x: 0.38, y: 0.72 }
       ];
 
       let lang = "bn";
@@ -355,31 +364,29 @@
       let matchNo = parseInt(localStorage.getItem(STORAGE_KEY_MATCH) || "1", 10) || 1;
 
       const state = {
-        innings: 1, // 1: player bats, 2: AK chases
+        innings: 1,
         runs: 0,
         wickets: 0,
         balls: 0,
         target: null,
         gameOver: false,
+        awaitingBowlPrompt: false,
 
-        // Ball animation phase: 'idle' | 'incoming' | 'hit' | 'done'
         ballPhase: "idle",
         ballX: PITCH_CENTER_X,
         ballY: TOP_CREASE_Y + 8,
         ballVx: 0,
         ballVy: 0,
         pendingShot: 0,
-        pendingOut: false,
+        pendingOutType: null,
         pendingAkRuns: 0,
         deliveryResolved: false,
 
-        // Radar ball normalized coords (-1 to +1)
         radarBallX: 0,
         radarBallY: -0.25,
         radarBallVx: 0,
         radarBallVy: 0,
 
-        // Runners animation when taking runs (1, 2, 3)
         isRunning: false,
         runProgress: 0,
         runSwaps: 1,
@@ -387,6 +394,8 @@
         batterY: BATTER_HOME_Y,
         runnerX: RUNNER_HOME_X,
         runnerY: RUNNER_HOME_Y,
+
+        fielders: createFielders(),
 
         batSwing: 0,
         flashText: "",
@@ -404,21 +413,26 @@
           targetNone: "-",
           nameBtn: "নাম",
           hitBtn: "বাড়ি দাও",
+          bowlBtn: "বল করো",
           newBtn: "নতুন",
           promptName: "তোমার নাম লেখো:",
-          ready: "বাটন চেপে বাড়ি দাও! (HIT)",
+          ready: "হাড্ডাহাড্ডি লড়াই! বাটন চেপে শট নাও",
+          akTurnBanner: "AK ব্যাট করবে — তুমি বল করো!",
+          akTurnStatus: "AK ব্যাট করবে! বাটন টিপে বল করো",
           bowling: "বল আসছে...",
+          bowlingByYou: "তুমি বল করছো...",
           singleRun: "সিঙ্গেল! দৌড়ে ১ রান!",
           twoRuns: "দৌড়ে ২ রান!",
           threeRuns: "দৌড়ে ৩ রান!",
           six: "ছক্কা! ৬ রান!",
           four: "চার! ৪ রান!",
-          out: "বোল্ড / আউট!",
+          bowledOut: "বোল্ড / আউট!",
+          caughtOut: "ক্যাচ আউট! ফিল্ডার ধরল!",
           leave: "বল ছেড়ে দিলে (০)",
-          chaseStart: (t) => `AK-এর টার্গেট ${t} রান!`,
+          chaseStart: (t) => `টার্গেট ${t}! হাড্ডাহাড্ডি লড়াই!`,
           winPlayer: (name) => `${name} জিতেছ! 🎉`,
           winBot: "AK জিতে গেল!",
-          tie: "ম্যাচ ড্র হয়েছে!",
+          tie: "হাড্ডাহাড্ডি ড্র! 🤝",
           match: "ম্যাচ"
         },
         en: {
@@ -430,21 +444,26 @@
           targetNone: "-",
           nameBtn: "Name",
           hitBtn: "HIT",
+          bowlBtn: "BOWL",
           newBtn: "New",
           promptName: "Enter your name:",
-          ready: "Press key to HIT!",
+          ready: "Close match! Tap a key to HIT",
+          akTurnBanner: "AK bats — You bowl!",
+          akTurnStatus: "AK bats! Tap a key to bowl",
           bowling: "Ball incoming...",
+          bowlingByYou: "Bowling to AK...",
           singleRun: "Single! Running 1!",
           twoRuns: "Running 2 runs!",
           threeRuns: "Running 3 runs!",
           six: "MASSIVE SIX! +6",
           four: "BOUNDARY FOUR! +4",
-          out: "OUT! Wicket!",
+          bowledOut: "BOWLED OUT!",
+          caughtOut: "CAUGHT OUT!",
           leave: "Left alone (0)",
-          chaseStart: (t) => `AK needs ${t} to win!`,
+          chaseStart: (t) => `Target ${t}! Tight finish!`,
           winPlayer: (name) => `${name} Wins! 🎉`,
           winBot: "AK Wins!",
-          tie: "Match Tied!",
+          tie: "Tight Tie! 🤝",
           match: "Match"
         }
       };
@@ -489,7 +508,7 @@
         targetEl.textContent = `${t.target}: ${state.target !== null ? state.target : t.targetNone}`;
         matchCounterEl.textContent = `${t.match}: ${matchNo}`;
         lblName.textContent = t.nameBtn;
-        lblHit.textContent = t.hitBtn;
+        lblHit.textContent = state.innings === 2 ? t.bowlBtn : t.hitBtn;
         lblNew.textContent = t.newBtn;
         langBtn.textContent = lang === "bn" ? "EN" : "বাং";
         soundBtn.textContent = soundOn ? "🔊" : "🔇";
@@ -511,6 +530,10 @@
         state.batterY = BATTER_HOME_Y;
         state.runnerX = RUNNER_HOME_X;
         state.runnerY = RUNNER_HOME_Y;
+        for (const f of state.fielders) {
+          f.x = f.hx;
+          f.y = f.hy;
+        }
       }
 
       function resetMatch(incrementCounter = false) {
@@ -524,6 +547,7 @@
         state.balls = 0;
         state.target = null;
         state.gameOver = false;
+        state.awaitingBowlPrompt = false;
         state.batSwing = 0;
         state.flashText = "";
         state.flashTimer = 0;
@@ -535,6 +559,7 @@
 
       function finishMatch() {
         state.gameOver = true;
+        state.awaitingBowlPrompt = false;
         const t = i18n[lang];
         const displayName = playerName || (lang === "bn" ? "তুমি" : "You");
 
@@ -566,10 +591,11 @@
         state.runs = 0;
         state.wickets = 0;
         state.balls = 0;
+        state.awaitingBowlPrompt = true;
         resetPositions();
-        state.flashText = t.chaseStart(state.target);
-        state.flashTimer = 45;
-        statusEl.textContent = t.chaseStart(state.target);
+        state.flashText = t.akTurnBanner;
+        state.flashTimer = 80;
+        statusEl.textContent = t.akTurnStatus;
         updateHUD();
       }
 
@@ -582,6 +608,8 @@
         } else {
           if (state.runs >= state.target || state.wickets >= MAX_WICKETS || state.balls >= maxBalls) {
             finishMatch();
+          } else if (!state.awaitingBowlPrompt) {
+            statusEl.textContent = i18n[lang].akTurnStatus;
           }
         }
       }
@@ -601,10 +629,15 @@
 
         if (state.innings === 1) {
           const shot = state.pendingShot;
-          if (state.pendingOut) {
+          if (state.pendingOutType === "caught") {
             state.wickets += 1;
-            state.flashText = t.out;
-            statusEl.textContent = t.out;
+            state.flashText = t.caughtOut;
+            statusEl.textContent = t.caughtOut;
+            beep(190, 0.24, "sawtooth");
+          } else if (state.pendingOutType === "bowled") {
+            state.wickets += 1;
+            state.flashText = t.bowledOut;
+            statusEl.textContent = t.bowledOut;
             beep(210, 0.22, "sawtooth");
           } else {
             state.runs += shot;
@@ -641,14 +674,19 @@
               beep(740, 0.08, "square");
             }
           }
-          state.flashTimer = 36;
+          state.flashTimer = 38;
           updateHUD();
           checkInningsTransition();
         } else {
-          if (state.pendingOut) {
+          if (state.pendingOutType === "caught") {
             state.wickets += 1;
-            state.flashText = t.out;
-            statusEl.textContent = t.out;
+            state.flashText = t.caughtOut;
+            statusEl.textContent = t.caughtOut;
+            beep(200, 0.22, "sawtooth");
+          } else if (state.pendingOutType === "bowled") {
+            state.wickets += 1;
+            state.flashText = t.bowledOut;
+            statusEl.textContent = t.bowledOut;
             beep(240, 0.18, "sawtooth");
           } else {
             const akRuns = state.pendingAkRuns;
@@ -660,7 +698,7 @@
             statusEl.textContent = `AK: +${akRuns}`;
             beep(590, 0.08, "square");
           }
-          state.flashTimer = 34;
+          state.flashTimer = 36;
           updateHUD();
           checkInningsTransition();
         }
@@ -676,41 +714,77 @@
         }
 
         const t = i18n[lang];
+        state.awaitingBowlPrompt = false;
         resetPositions();
         state.deliveryResolved = false;
         state.ballPhase = "incoming";
         state.ballX = PITCH_CENTER_X + ((Math.random() - 0.5) * 14);
         state.ballY = TOP_CREASE_Y + 6;
-        state.ballVx = (PITCH_CENTER_X - state.ballX) / 22;
-        state.ballVy = (BOT_CREASE_Y - state.ballY) / 22;
 
-        // Radar incoming from bowler (-0.35) toward batter (+0.35)
+        const travelFrames = 34;
+        state.ballVx = (PITCH_CENTER_X - state.ballX) / travelFrames;
+        state.ballVy = (BOT_CREASE_Y - state.ballY) / travelFrames;
+
         state.radarBallX = (Math.random() - 0.5) * 0.12;
         state.radarBallY = -0.35;
         state.radarBallVx = 0;
-        state.radarBallVy = 0.70 / 22;
+        state.radarBallVy = 0.70 / travelFrames;
 
         if (state.innings === 1) {
           let shot = preferredShot;
           if (shot === null) {
+            // Balanced shot selection for a competitive total
             const roll = Math.random();
-            if (roll < 0.14) shot = 0;
-            else if (roll < 0.36) shot = 1;
-            else if (roll < 0.56) shot = 2;
-            else if (roll < 0.72) shot = 3;
-            else if (roll < 0.88) shot = 4;
+            if (roll < 0.16) shot = 0;
+            else if (roll < 0.42) shot = 1;
+            else if (roll < 0.65) shot = 2;
+            else if (roll < 0.78) shot = 3;
+            else if (roll < 0.90) shot = 4;
             else shot = 6;
           }
           state.pendingShot = shot;
-          const outChance = shot === 0 ? 0.05 : shot === 6 ? 0.34 : shot === 4 ? 0.24 : 0.13;
-          state.pendingOut = Math.random() < outChance;
+
+          // Risk rises on big boundaries so neither side runs away easily
+          const outRoll = Math.random();
+          const catchProb = shot === 6 ? 0.22 : shot === 4 ? 0.16 : shot === 3 ? 0.12 : shot === 0 ? 0.01 : 0.08;
+          const bowledProb = shot === 0 ? 0.05 : shot >= 4 ? 0.10 : 0.08;
+
+          if (outRoll < catchProb) {
+            state.pendingOutType = "caught";
+          } else if (outRoll < catchProb + bowledProb) {
+            state.pendingOutType = "bowled";
+          } else {
+            state.pendingOutType = null;
+          }
+          statusEl.textContent = t.bowling;
         } else {
+          // Competitive chase: AK paces innings while player can strike key wickets
+          const bowlPower = preferredShot !== null ? preferredShot : Math.floor(Math.random() * 7);
+          const ballsLeft = Math.max(1, MAX_OVERS * BALLS_PER_OVER - state.balls);
+          const runsNeeded = state.target ? Math.max(1, state.target - state.runs) : 10;
+          const pressure = runsNeeded / ballsLeft;
+
           const r = Math.random();
-          state.pendingOut = r < 0.18;
-          state.pendingAkRuns = r < 0.44 ? 1 : r < 0.66 ? 2 : r < 0.85 ? 4 : 6;
+          const wicketBoost =
+            (bowlPower === 0 ? 0.08 : bowlPower >= 4 ? 0.06 : 0.03) +
+            (pressure > 1.8 ? 0.04 : 0);
+
+          if (r < 0.13 + wicketBoost) {
+            state.pendingOutType = "caught";
+          } else if (r < 0.25 + wicketBoost) {
+            state.pendingOutType = "bowled";
+          } else {
+            state.pendingOutType = null;
+            // Balanced run distribution for tight finishes
+            if (r < 0.42) state.pendingAkRuns = 0;
+            else if (r < 0.68) state.pendingAkRuns = 1;
+            else if (r < 0.85) state.pendingAkRuns = 2;
+            else if (r < 0.95) state.pendingAkRuns = 4;
+            else state.pendingAkRuns = 6;
+          }
+          statusEl.textContent = t.bowlingByYou;
         }
 
-        statusEl.textContent = t.bowling;
         beep(520, 0.05, "triangle");
       }
 
@@ -728,6 +802,14 @@
       function drawPixelRect(x, y, w, h, color) {
         ctx.fillStyle = color;
         ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      }
+
+      function drawSmallFielder(f, chaseFactor = 0) {
+        drawPixelRect(f.x + 1, f.y, 4, 4, "#1c2804");
+        drawPixelRect(f.x, f.y + 4, 6, 6, "#1c2804");
+        const legSwing = chaseFactor > 0.05 ? Math.sin(Date.now() * 0.025) * 2 : 0;
+        drawPixelRect(f.x, f.y + 10 + legSwing * 0.4, 2, 4, "#1c2804");
+        drawPixelRect(f.x + 4, f.y + 10 - legSwing * 0.4, 2, 4, "#1c2804");
       }
 
       function drawPlayerSprite(x, y, swinging = false, isBatter = false) {
@@ -754,7 +836,6 @@
       }
 
       function drawCornerFieldRadar() {
-        // Circular background & boundary ring
         ctx.save();
         ctx.beginPath();
         ctx.arc(RADAR_CX, RADAR_CY, RADAR_R, 0, Math.PI * 2);
@@ -764,22 +845,18 @@
         ctx.strokeStyle = "#1c2804";
         ctx.stroke();
 
-        // Clip inside circle for crisp pitch & ball movement
         ctx.clip();
 
-        // Inner center pitch strip
         drawPixelRect(RADAR_CX - 3, RADAR_CY - 11, 6, 22, "#b5e012");
         drawPixelRect(RADAR_CX - 3, RADAR_CY - 11, 1, 22, "#4e6b0c");
         drawPixelRect(RADAR_CX + 2, RADAR_CY - 11, 1, 22, "#4e6b0c");
 
-        // Batter & runner dots on radar
         const batterRadarOffset = state.isRunning
           ? Math.sin(state.runProgress * Math.PI) * 14
           : 0;
         drawPixelRect(RADAR_CX - 2, RADAR_CY + 9 - batterRadarOffset, 3, 3, "#1c2804");
         drawPixelRect(RADAR_CX + 1, RADAR_CY - 11 + batterRadarOffset, 3, 3, "#4e6b0c");
 
-        // Fielder dots around circle
         for (let i = 0; i < FIELDER_SPOTS.length; i++) {
           const spot = FIELDER_SPOTS[i];
           const fx = RADAR_CX + spot.x * (RADAR_R - 5);
@@ -787,7 +864,6 @@
           drawPixelRect(fx - 1.5, fy - 1.5, 3, 3, "#1c2804");
         }
 
-        // Ball dot on radar
         const bx = RADAR_CX + state.radarBallX * (RADAR_R - 3);
         const by = RADAR_CY + state.radarBallY * (RADAR_R - 3);
         drawPixelRect(bx - 2, by - 2, 4, 4, "#1c2804");
@@ -796,6 +872,8 @@
       }
 
       function updateAnimations() {
+        let chaseFactor = 0;
+
         if (state.ballPhase === "incoming") {
           state.ballX += state.ballVx;
           state.ballY += state.ballVy;
@@ -803,23 +881,42 @@
           state.radarBallY += state.radarBallVy;
 
           if (state.ballY >= BOT_CREASE_Y - 4) {
-            state.batSwing = 10;
-            if (state.innings === 1 && state.pendingShot === 0 && !state.pendingOut) {
+            state.batSwing = 12;
+            const currentShot = state.innings === 1 ? state.pendingShot : state.pendingAkRuns;
+
+            if (state.innings === 1 && state.pendingShot === 0 && !state.pendingOutType) {
               state.ballPhase = "done";
               resolveBallOutcome();
-            } else if (state.pendingOut) {
+            } else if (state.pendingOutType === "bowled") {
               state.ballPhase = "done";
               resolveBallOutcome();
+            } else if (state.pendingOutType === "caught") {
+              state.ballPhase = "hit";
+              let nearest = state.fielders[0];
+              let bestDist = Infinity;
+              for (const f of state.fielders) {
+                const d = Math.hypot(f.hx - state.ballX, f.hy - state.ballY);
+                if (d < bestDist) {
+                  bestDist = d;
+                  nearest = f;
+                }
+              }
+              const steps = 24;
+              state.ballVx = (nearest.hx - state.ballX) / steps;
+              state.ballVy = (nearest.hy - state.ballY) / steps;
+
+              const nx = (nearest.hx - PITCH_CENTER_X) / 110;
+              const ny = (nearest.hy - 115) / 90;
+              state.radarBallVx = (nx - state.radarBallX) / steps;
+              state.radarBallVy = (ny - state.radarBallY) / steps;
             } else {
               state.ballPhase = "hit";
-              const shot = state.innings === 1 ? state.pendingShot : state.pendingAkRuns;
-              const dir = (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.4);
-              state.ballVx = dir * (shot >= 4 ? 2.4 : 1.5);
-              state.ballVy = shot === 6 ? -4.2 : shot === 4 ? -3.2 : -2.2;
+              const dir = (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 1.3);
+              state.ballVx = dir * (currentShot >= 4 ? 2.1 : 1.35);
+              state.ballVy = currentShot === 6 ? -3.4 : currentShot === 4 ? -2.6 : -1.85;
 
-              // Radar ball shoots toward field / boundary
               const angle = (Math.random() - 0.5) * Math.PI * 1.3;
-              const speed = shot === 6 ? 0.065 : shot === 4 ? 0.05 : 0.032;
+              const speed = currentShot === 6 ? 0.055 : currentShot === 4 ? 0.042 : 0.028;
               state.radarBallVx = Math.sin(angle) * speed;
               state.radarBallVy = -Math.cos(angle) * speed;
             }
@@ -827,6 +924,18 @@
         } else if (state.ballPhase === "hit") {
           state.ballX += state.ballVx;
           state.ballY += state.ballVy;
+          chaseFactor = 1;
+
+          for (const f of state.fielders) {
+            const dx = state.ballX - f.x;
+            const dy = state.ballY - f.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 4) {
+              const speed = state.pendingOutType === "caught" ? 2.6 : 1.15;
+              f.x += (dx / dist) * speed;
+              f.y += (dy / dist) * speed;
+            }
+          }
 
           state.radarBallX += state.radarBallVx;
           state.radarBallY += state.radarBallVy;
@@ -836,20 +945,34 @@
             state.radarBallVy = 0;
           }
 
+          if (state.pendingOutType === "caught") {
+            let caughtNow = false;
+            for (const f of state.fielders) {
+              if (Math.hypot(state.ballX - (f.x + 3), state.ballY - (f.y + 5)) <= 9) {
+                caughtNow = true;
+                break;
+              }
+            }
+            if (caughtNow) {
+              state.ballPhase = "done";
+              resolveBallOutcome();
+            }
+          }
+
           const outOfBounds =
             state.ballY < 14 ||
             state.ballY > canvas.height - 10 ||
             state.ballX < 12 ||
             state.ballX > canvas.width - 12;
 
-          if (outOfBounds) {
+          if (outOfBounds && state.ballPhase === "hit") {
             state.ballPhase = "done";
             resolveBallOutcome();
           }
         }
 
         if (state.isRunning) {
-          state.runProgress += 0.032;
+          state.runProgress += 0.026;
           if (state.runProgress >= 1) {
             state.runProgress = 1;
             state.isRunning = false;
@@ -868,64 +991,61 @@
             state.runnerY = RUNNER_HOME_Y + tPos * (BOT_CREASE_Y - RUNNER_HOME_Y);
           }
         }
+
+        return chaseFactor;
       }
 
       function drawScene() {
-        updateAnimations();
+        const chaseFactor = updateAnimations();
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        // Outer green grass & boundary
         drawPixelRect(0, 0, canvas.width, canvas.height, "#9bc700");
         ctx.strokeStyle = "#4e6b0c";
         ctx.lineWidth = 2;
         ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
 
-        // Straight vertical pitch in center
-        const pitchW = 68;
+        const pitchW = 64;
         const pitchX = PITCH_CENTER_X - pitchW / 2;
-        drawPixelRect(pitchX, 34, pitchW, 156, "#a8d408");
-        drawPixelRect(pitchX, 34, 2, 156, "#4e6b0c");
-        drawPixelRect(pitchX + pitchW - 2, 34, 2, 156, "#4e6b0c");
+        drawPixelRect(pitchX, 38, pitchW, 152, "#a8d408");
+        drawPixelRect(pitchX, 38, 2, 152, "#4e6b0c");
+        drawPixelRect(pitchX + pitchW - 2, 38, 2, 152, "#4e6b0c");
 
-        // Top & Bottom creases
         drawPixelRect(pitchX - 6, TOP_CREASE_Y, pitchW + 12, 2, "#1c2804");
         drawPixelRect(pitchX - 6, BOT_CREASE_Y, pitchW + 12, 2, "#1c2804");
 
-        // Stumps at top and bottom
+        for (const f of state.fielders) {
+          drawSmallFielder(f, chaseFactor);
+        }
+
         drawStumps(PITCH_CENTER_X, TOP_CREASE_Y - 12);
         drawStumps(PITCH_CENTER_X, BOT_CREASE_Y + 4);
 
-        // Bowler at top
         drawPlayerSprite(BOWLER_HOME_X - 5, BOWLER_HOME_Y - 14, false, false);
 
-        // Non-striker / runner & Striker batter
         drawPlayerSprite(state.runnerX, state.runnerY - 14, false, false);
         const swinging = state.batSwing > 0;
         if (state.batSwing > 0) state.batSwing -= 1;
         drawPlayerSprite(state.batterX, state.batterY - 14, swinging, true);
 
-        // Ball
         if (state.ballPhase === "incoming" || state.ballPhase === "hit") {
           drawPixelRect(state.ballX - 3, state.ballY - 3, 6, 6, "#1c2804");
         }
 
-        // Corner circular field map
         drawCornerFieldRadar();
 
-        // LCD Callout banner (left/top-left so it doesn't overlap corner radar)
         if (state.flashTimer > 0 && state.flashText) {
           state.flashTimer -= 1;
-          drawPixelRect(16, 14, 198, 20, "#9bc700");
+          drawPixelRect(14, 13, 218, 20, "#9bc700");
           ctx.fillStyle = "#1c2804";
-          ctx.font = "bold 12px monospace";
+          ctx.font = "bold 11.5px monospace";
           ctx.textAlign = "left";
-          ctx.fillText(state.flashText, 20, 28);
+          ctx.fillText(state.flashText, 18, 27);
         } else if (state.gameOver && state.resultBanner) {
-          drawPixelRect(16, 14, 198, 20, "#9bc700");
+          drawPixelRect(14, 13, 218, 20, "#9bc700");
           ctx.fillStyle = "#1c2804";
-          ctx.font = "bold 12px monospace";
+          ctx.font = "bold 11.5px monospace";
           ctx.textAlign = "left";
-          ctx.fillText(state.resultBanner, 20, 28);
+          ctx.fillText(state.resultBanner, 18, 27);
         }
 
         requestAnimationFrame(drawScene);
@@ -956,7 +1076,7 @@
       langBtn.addEventListener("click", () => {
         lang = lang === "bn" ? "en" : "bn";
         if (!state.gameOver && state.flashTimer === 0 && state.ballPhase === "idle") {
-          statusEl.textContent = i18n[lang].ready;
+          statusEl.textContent = state.innings === 2 ? i18n[lang].akTurnStatus : i18n[lang].ready;
         }
         updateHUD();
       });
@@ -974,4 +1094,4 @@
     })();
   </script>
 </body>
-        </html>
+      </html>
