@@ -119,9 +119,10 @@
       align-items: center;
       padding: 5px 10px;
       border-bottom: 2px solid var(--lcd-dark);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       background: rgba(28, 40, 4, 0.07);
+      gap: 4px;
     }
 
     canvas {
@@ -205,8 +206,48 @@
       border-color: #b7e319;
     }
 
+    .overs-bar {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(18, 21, 24, 0.72);
+      border: 1px solid #353d46;
+      border-radius: 12px;
+      padding: 7px 10px;
+    }
+
+    .overs-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #c5cfd8;
+    }
+
+    .overs-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .over-pill {
+      background: #2b3137;
+      color: #dce3ea;
+      border: 1px solid #444e58;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .over-pill.active {
+      background: #9bc700;
+      color: #1c2804;
+      border-color: #c6f224;
+    }
+
     .footer-note {
-      margin-top: 14px;
+      margin-top: 10px;
       display: flex;
       justify-content: space-between;
       font-size: 11px;
@@ -232,10 +273,11 @@
         <div class="hud-sub">
           <span id="scoreText">স্কোর: 0/0</span>
           <span id="overText">ওভার: 0.0/2</span>
+          <span id="bowlTypeHud">⚡ পেইস</span>
           <span id="targetText">টার্গেট: -</span>
         </div>
         <canvas id="gameCanvas" width="320" height="220"></canvas>
-        <div class="status-strip" id="statusText">বাটন চেপে বাড়ি দাও! (HIT)</div>
+        <div class="status-strip" id="statusText">হাড্ডাহাড্ডি লড়াই! বাটন চেপে শট নাও</div>
       </div>
     </div>
 
@@ -286,6 +328,14 @@
       </button>
     </div>
 
+    <div class="overs-bar">
+      <span class="overs-label" id="lblOversSelect">ওভার সিলেক্ট:</span>
+      <div class="overs-pills">
+        <button class="over-pill" id="over1Btn" data-overs="1" type="button">১ ওভার</button>
+        <button class="over-pill active" id="over2Btn" data-overs="2" type="button">২ ওভার</button>
+      </div>
+    </div>
+
     <div class="footer-note">
       <span>Creator by kayes</span>
       <span id="matchCounter">ম্যাচ: 1</span>
@@ -297,6 +347,7 @@
       const STORAGE_KEY_BEST = "nokia_retro_cricket_best_v1";
       const STORAGE_KEY_NAME = "nokia_retro_cricket_name_v1";
       const STORAGE_KEY_MATCH = "nokia_retro_cricket_match_v1";
+      const STORAGE_KEY_OVERS = "nokia_retro_cricket_overs_v1";
 
       const canvas = document.getElementById("gameCanvas");
       const ctx = canvas.getContext("2d");
@@ -305,6 +356,7 @@
       const bestEl = document.getElementById("bestText");
       const scoreEl = document.getElementById("scoreText");
       const overEl = document.getElementById("overText");
+      const bowlTypeHudEl = document.getElementById("bowlTypeHud");
       const targetEl = document.getElementById("targetText");
       const statusEl = document.getElementById("statusText");
       const matchCounterEl = document.getElementById("matchCounter");
@@ -312,22 +364,24 @@
       const lblName = document.getElementById("lblName");
       const lblHit = document.getElementById("lblHit");
       const lblNew = document.getElementById("lblNew");
+      const lblOversSelect = document.getElementById("lblOversSelect");
+      const over1Btn = document.getElementById("over1Btn");
+      const over2Btn = document.getElementById("over2Btn");
       const soundBtn = document.getElementById("soundBtn");
       const langBtn = document.getElementById("langBtn");
 
-      const MAX_OVERS = 2;
       const BALLS_PER_OVER = 6;
       const MAX_WICKETS = 3;
 
-      const TOP_CREASE_Y = 62;
+      const TOP_CREASE_Y = 64;
       const BOT_CREASE_Y = 172;
       const PITCH_CENTER_X = 152;
       const BOWLER_HOME_X = 152;
-      const BOWLER_HOME_Y = 36;
+      const BOWLER_HOME_Y = 38;
       const BATTER_HOME_X = 140;
       const BATTER_HOME_Y = 174;
       const RUNNER_HOME_X = 168;
-      const RUNNER_HOME_Y = 62;
+      const RUNNER_HOME_Y = 64;
 
       const RADAR_CX = 284;
       const RADAR_CY = 45;
@@ -335,30 +389,35 @@
 
       function createFielders() {
         return [
-          { hx: 76, hy: 86, x: 76, y: 86 },
-          { hx: 224, hy: 88, x: 224, y: 88 },
-          { hx: 64, hy: 138, x: 64, y: 138 },
-          { hx: 226, hy: 142, x: 226, y: 142 },
-          { hx: 98, hy: 196, x: 98, y: 196 },
-          { hx: 204, hy: 196, x: 204, y: 196 }
+          { hx: 52, hy: 58, x: 52, y: 58 },
+          { hx: 224, hy: 62, x: 224, y: 62 },
+          { hx: 44, hy: 112, x: 44, y: 112 },
+          { hx: 234, hy: 112, x: 234, y: 112 },
+          { hx: 76, hy: 152, x: 76, y: 152 },
+          { hx: 204, hy: 152, x: 204, y: 152 },
+          { hx: 56, hy: 196, x: 56, y: 196 },
+          { hx: 224, hy: 196, x: 224, y: 196 }
         ];
       }
 
       const FIELDER_SPOTS = [
         { x: 0, y: -0.78 },
         { x: 0, y: 0.82 },
-        { x: -0.65, y: -0.35 },
-        { x: 0.65, y: -0.35 },
-        { x: -0.72, y: 0.25 },
-        { x: 0.72, y: 0.25 },
-        { x: -0.38, y: -0.72 },
-        { x: 0.38, y: 0.72 }
+        { x: -0.68, y: -0.45 },
+        { x: 0.68, y: -0.45 },
+        { x: -0.82, y: 0.05 },
+        { x: 0.82, y: 0.05 },
+        { x: -0.65, y: 0.55 },
+        { x: 0.65, y: 0.55 },
+        { x: -0.35, y: -0.75 },
+        { x: 0.35, y: 0.75 }
       ];
 
       let lang = "bn";
       let soundOn = true;
       let audioCtx = null;
 
+      let maxOvers = parseInt(localStorage.getItem(STORAGE_KEY_OVERS) || "2", 10) === 1 ? 1 : 2;
       let playerName = localStorage.getItem(STORAGE_KEY_NAME) || "তুমি";
       let bestScore = parseInt(localStorage.getItem(STORAGE_KEY_BEST) || "0", 10) || 0;
       let matchNo = parseInt(localStorage.getItem(STORAGE_KEY_MATCH) || "1", 10) || 1;
@@ -370,6 +429,8 @@
         balls: 0,
         target: null,
         gameOver: false,
+        winnerLabel: "",
+        celebrationTimer: 0,
         awaitingBowlPrompt: false,
 
         ballPhase: "idle",
@@ -377,6 +438,8 @@
         ballY: TOP_CREASE_Y + 8,
         ballVx: 0,
         ballVy: 0,
+        spinDrift: 0,
+        bouncedOnce: false,
         pendingShot: 0,
         pendingOutType: null,
         pendingAkRuns: 0,
@@ -411,16 +474,21 @@
           over: "ওভার",
           target: "টার্গেট",
           targetNone: "-",
+          paceTag: "⚡ পেইস",
+          spinTag: "🌀 স্পিন",
           nameBtn: "নাম",
           hitBtn: "বাড়ি দাও",
           bowlBtn: "বল করো",
           newBtn: "নতুন",
+          oversSelect: "ওভার সিলেক্ট:",
+          over1Label: "১ ওভার",
+          over2Label: "২ ওভার",
           promptName: "তোমার নাম লেখো:",
           ready: "হাড্ডাহাড্ডি লড়াই! বাটন চেপে শট নাও",
           akTurnBanner: "AK ব্যাট করবে — তুমি বল করো!",
-          akTurnStatus: "AK ব্যাট করবে! বাটন টিপে বল করো",
-          bowling: "বল আসছে...",
-          bowlingByYou: "তুমি বল করছো...",
+          akTurnStatus: (modeLabel) => `AK ব্যাট করবে (${modeLabel})! বাটন টিপে বল করো`,
+          bowling: (modeLabel) => `${modeLabel} বল আসছে...`,
+          bowlingByYou: (modeLabel) => `${modeLabel} বল করছো AK-কে...`,
           singleRun: "সিঙ্গেল! দৌড়ে ১ রান!",
           twoRuns: "দৌড়ে ২ রান!",
           threeRuns: "দৌড়ে ৩ রান!",
@@ -429,10 +497,10 @@
           bowledOut: "বোল্ড / আউট!",
           caughtOut: "ক্যাচ আউট! ফিল্ডার ধরল!",
           leave: "বল ছেড়ে দিলে (০)",
-          chaseStart: (t) => `টার্গেট ${t}! হাড্ডাহাড্ডি লড়াই!`,
-          winPlayer: (name) => `${name} জিতেছ! 🎉`,
-          winBot: "AK জিতে গেল!",
-          tie: "হাড্ডাহাড্ডি ড্র! 🤝",
+          chaseStart: (t, modeLabel) => `টার্গেট ${t}! এখন ${modeLabel} ওভার!`,
+          winPlayer: (name) => `🎉 ${name} জিতেছ! চ্যাম্পিয়ন!`,
+          winBot: "🎉 AK জিতে গেল! দারুণ লড়াই!",
+          tie: "🤝 হাড্ডাহাড্ডি ড্র!",
           match: "ম্যাচ"
         },
         en: {
@@ -442,16 +510,21 @@
           over: "Over",
           target: "Target",
           targetNone: "-",
+          paceTag: "⚡ PACE",
+          spinTag: "🌀 SPIN",
           nameBtn: "Name",
           hitBtn: "HIT",
           bowlBtn: "BOWL",
           newBtn: "New",
+          oversSelect: "OVERS:",
+          over1Label: "1 OVER",
+          over2Label: "2 OVERS",
           promptName: "Enter your name:",
           ready: "Close match! Tap a key to HIT",
           akTurnBanner: "AK bats — You bowl!",
-          akTurnStatus: "AK bats! Tap a key to bowl",
-          bowling: "Ball incoming...",
-          bowlingByYou: "Bowling to AK...",
+          akTurnStatus: (modeLabel) => `AK bats (${modeLabel})! Tap a key to bowl`,
+          bowling: (modeLabel) => `${modeLabel} ball incoming...`,
+          bowlingByYou: (modeLabel) => `Bowling ${modeLabel} to AK...`,
           singleRun: "Single! Running 1!",
           twoRuns: "Running 2 runs!",
           threeRuns: "Running 3 runs!",
@@ -460,13 +533,26 @@
           bowledOut: "BOWLED OUT!",
           caughtOut: "CAUGHT OUT!",
           leave: "Left alone (0)",
-          chaseStart: (t) => `Target ${t}! Tight finish!`,
-          winPlayer: (name) => `${name} Wins! 🎉`,
-          winBot: "AK Wins!",
-          tie: "Tight Tie! 🤝",
+          chaseStart: (t, modeLabel) => `Target ${t}! ${modeLabel} over now!`,
+          winPlayer: (name) => `🎉 ${name} Wins! Champion!`,
+          winBot: "🎉 AK Wins! Great fight!",
+          tie: "🤝 Tight Tie!",
           match: "Match"
         }
       };
+
+      // Over 1 = PACE, Over 2 = SPIN (in 1-over mode, switches PACE/SPIN by innings for variety)
+      function isSpinOver() {
+        const currentOverIndex = Math.floor(state.balls / BALLS_PER_OVER);
+        if (maxOvers >= 2) {
+          return currentOverIndex % 2 === 1;
+        }
+        return state.innings === 2;
+      }
+
+      function getBowlingModeText() {
+        return isSpinOver() ? i18n[lang].spinTag : i18n[lang].paceTag;
+      }
 
       function beep(freq = 660, duration = 0.08, type = "square") {
         if (!soundOn) return;
@@ -492,10 +578,18 @@
         } catch (_) {}
       }
 
+      function playVictoryTune() {
+        if (!soundOn) return;
+        const notes = [587, 784, 988, 1175];
+        notes.forEach((n, idx) => {
+          setTimeout(() => beep(n, 0.13, "square"), idx * 120);
+        });
+      }
+
       function formatOvers(ballsCount) {
         const completedOvers = Math.floor(ballsCount / BALLS_PER_OVER);
         const remBalls = ballsCount % BALLS_PER_OVER;
-        return `${completedOvers}.${remBalls}/${MAX_OVERS}`;
+        return `${completedOvers}.${remBalls}/${maxOvers}`;
       }
 
       function updateHUD() {
@@ -505,11 +599,17 @@
         bestEl.textContent = `${t.best} ${bestScore}`;
         scoreEl.textContent = `${t.score}: ${state.runs}/${state.wickets}`;
         overEl.textContent = `${t.over}: ${formatOvers(state.balls)}`;
+        bowlTypeHudEl.textContent = getBowlingModeText();
         targetEl.textContent = `${t.target}: ${state.target !== null ? state.target : t.targetNone}`;
         matchCounterEl.textContent = `${t.match}: ${matchNo}`;
         lblName.textContent = t.nameBtn;
         lblHit.textContent = state.innings === 2 ? t.bowlBtn : t.hitBtn;
         lblNew.textContent = t.newBtn;
+        lblOversSelect.textContent = t.oversSelect;
+        over1Btn.textContent = t.over1Label;
+        over2Btn.textContent = t.over2Label;
+        over1Btn.classList.toggle("active", maxOvers === 1);
+        over2Btn.classList.toggle("active", maxOvers === 2);
         langBtn.textContent = lang === "bn" ? "EN" : "বাং";
         soundBtn.textContent = soundOn ? "🔊" : "🔇";
       }
@@ -520,6 +620,8 @@
         state.ballY = TOP_CREASE_Y + 8;
         state.ballVx = 0;
         state.ballVy = 0;
+        state.spinDrift = 0;
+        state.bouncedOnce = false;
         state.radarBallX = 0;
         state.radarBallY = -0.25;
         state.radarBallVx = 0;
@@ -547,6 +649,8 @@
         state.balls = 0;
         state.target = null;
         state.gameOver = false;
+        state.winnerLabel = "";
+        state.celebrationTimer = 0;
         state.awaitingBowlPrompt = false;
         state.batSwing = 0;
         state.flashText = "";
@@ -557,23 +661,33 @@
         updateHUD();
       }
 
+      function setOvers(newOvers) {
+        maxOvers = newOvers === 1 ? 1 : 2;
+        localStorage.setItem(STORAGE_KEY_OVERS, String(maxOvers));
+        beep(660, 0.07, "square");
+        resetMatch(false);
+      }
+
       function finishMatch() {
         state.gameOver = true;
         state.awaitingBowlPrompt = false;
+        state.celebrationTimer = 240;
         const t = i18n[lang];
         const displayName = playerName || (lang === "bn" ? "তুমি" : "You");
 
         if (state.innings === 2) {
           if (state.runs >= state.target) {
+            state.winnerLabel = "AK";
             state.resultBanner = t.winBot;
-            beep(330, 0.2, "sawtooth");
+            playVictoryTune();
           } else if (state.runs === state.target - 1) {
+            state.winnerLabel = "TIE";
             state.resultBanner = t.tie;
             beep(520, 0.16, "triangle");
           } else {
+            state.winnerLabel = displayName;
             state.resultBanner = t.winPlayer(displayName);
-            beep(880, 0.14, "square");
-            setTimeout(() => beep(1174, 0.2, "square"), 140);
+            playVictoryTune();
           }
         }
         statusEl.textContent = state.resultBanner;
@@ -595,23 +709,38 @@
         resetPositions();
         state.flashText = t.akTurnBanner;
         state.flashTimer = 80;
-        statusEl.textContent = t.akTurnStatus;
+        statusEl.textContent = t.akTurnStatus(getBowlingModeText());
         updateHUD();
       }
 
       function checkInningsTransition() {
-        const maxBalls = MAX_OVERS * BALLS_PER_OVER;
+        const maxBalls = maxOvers * BALLS_PER_OVER;
         if (state.innings === 1) {
           if (state.wickets >= MAX_WICKETS || state.balls >= maxBalls) {
             startSecondInnings();
+          } else if (state.balls % BALLS_PER_OVER === 0) {
+            const modeNow = getBowlingModeText();
+            state.flashText = `${modeNow} ওভার শুরু!`;
+            state.flashTimer = 55;
+            beep(780, 0.09, "square");
           }
         } else {
           if (state.runs >= state.target || state.wickets >= MAX_WICKETS || state.balls >= maxBalls) {
             finishMatch();
+          } else if (state.balls % BALLS_PER_OVER === 0) {
+            const modeNow = getBowlingModeText();
+            state.flashText = `${modeNow} ওভার!`;
+            state.flashTimer = 55;
+            statusEl.textContent = tAkStatus(modeNow);
+            beep(780, 0.09, "square");
           } else if (!state.awaitingBowlPrompt) {
-            statusEl.textContent = i18n[lang].akTurnStatus;
+            statusEl.textContent = i18n[lang].akTurnStatus(getBowlingModeText());
           }
         }
+      }
+
+      function tAkStatus(modeLabel) {
+        return i18n[lang].akTurnStatus(modeLabel);
       }
 
       function startRunners(runsToRun) {
@@ -714,6 +843,8 @@
         }
 
         const t = i18n[lang];
+        const spinMode = isSpinOver();
+        const modeLabel = getBowlingModeText();
         state.awaitingBowlPrompt = false;
         resetPositions();
         state.deliveryResolved = false;
@@ -721,19 +852,20 @@
         state.ballX = PITCH_CENTER_X + ((Math.random() - 0.5) * 14);
         state.ballY = TOP_CREASE_Y + 6;
 
-        const travelFrames = 34;
+        // Pace is faster (28 frames), Spin has slightly more flight (36 frames) + turn drift
+        const travelFrames = spinMode ? 36 : 28;
         state.ballVx = (PITCH_CENTER_X - state.ballX) / travelFrames;
         state.ballVy = (BOT_CREASE_Y - state.ballY) / travelFrames;
+        state.spinDrift = spinMode ? (Math.random() < 0.5 ? 0.45 : -0.45) : 0;
 
         state.radarBallX = (Math.random() - 0.5) * 0.12;
         state.radarBallY = -0.35;
-        state.radarBallVx = 0;
+        state.radarBallVx = spinMode ? state.spinDrift * 0.015 : 0;
         state.radarBallVy = 0.70 / travelFrames;
 
         if (state.innings === 1) {
           let shot = preferredShot;
           if (shot === null) {
-            // Balanced shot selection for a competitive total
             const roll = Math.random();
             if (roll < 0.16) shot = 0;
             else if (roll < 0.42) shot = 1;
@@ -744,10 +876,9 @@
           }
           state.pendingShot = shot;
 
-          // Risk rises on big boundaries so neither side runs away easily
           const outRoll = Math.random();
-          const catchProb = shot === 6 ? 0.22 : shot === 4 ? 0.16 : shot === 3 ? 0.12 : shot === 0 ? 0.01 : 0.08;
-          const bowledProb = shot === 0 ? 0.05 : shot >= 4 ? 0.10 : 0.08;
+          const catchProb = (shot === 6 ? 0.22 : shot === 4 ? 0.16 : 0.08) + (spinMode ? 0.04 : 0);
+          const bowledProb = (shot === 0 ? 0.05 : 0.08) + (!spinMode ? 0.03 : 0);
 
           if (outRoll < catchProb) {
             state.pendingOutType = "caught";
@@ -756,18 +887,18 @@
           } else {
             state.pendingOutType = null;
           }
-          statusEl.textContent = t.bowling;
+          statusEl.textContent = t.bowling(modeLabel);
         } else {
-          // Competitive chase: AK paces innings while player can strike key wickets
           const bowlPower = preferredShot !== null ? preferredShot : Math.floor(Math.random() * 7);
-          const ballsLeft = Math.max(1, MAX_OVERS * BALLS_PER_OVER - state.balls);
+          const ballsLeft = Math.max(1, maxOvers * BALLS_PER_OVER - state.balls);
           const runsNeeded = state.target ? Math.max(1, state.target - state.runs) : 10;
           const pressure = runsNeeded / ballsLeft;
 
           const r = Math.random();
           const wicketBoost =
             (bowlPower === 0 ? 0.08 : bowlPower >= 4 ? 0.06 : 0.03) +
-            (pressure > 1.8 ? 0.04 : 0);
+            (pressure > 1.8 ? 0.04 : 0) +
+            (spinMode ? 0.03 : 0.02);
 
           if (r < 0.13 + wicketBoost) {
             state.pendingOutType = "caught";
@@ -775,17 +906,16 @@
             state.pendingOutType = "bowled";
           } else {
             state.pendingOutType = null;
-            // Balanced run distribution for tight finishes
             if (r < 0.42) state.pendingAkRuns = 0;
             else if (r < 0.68) state.pendingAkRuns = 1;
             else if (r < 0.85) state.pendingAkRuns = 2;
             else if (r < 0.95) state.pendingAkRuns = 4;
             else state.pendingAkRuns = 6;
           }
-          statusEl.textContent = t.bowlingByYou;
+          statusEl.textContent = t.bowlingByYou(modeLabel);
         }
 
-        beep(520, 0.05, "triangle");
+        beep(spinMode ? 460 : 620, 0.05, spinMode ? "triangle" : "square");
       }
 
       function changePlayerName() {
@@ -812,18 +942,26 @@
         drawPixelRect(f.x + 4, f.y + 10 - legSwing * 0.4, 2, 4, "#1c2804");
       }
 
-      function drawPlayerSprite(x, y, swinging = false, isBatter = false) {
-        drawPixelRect(x + 2, y, 7, 7, "#1c2804");
-        drawPixelRect(x + 1, y + 8, 9, 12, "#1c2804");
-        const stepOffset = state.isRunning ? Math.sin(state.runProgress * Math.PI * 6) * 3 : 0;
-        drawPixelRect(x + 1, y + 20 + stepOffset * 0.4, 3, 9, "#1c2804");
-        drawPixelRect(x + 7, y + 20 - stepOffset * 0.4, 3, 9, "#1c2804");
+      function drawPlayerSprite(x, y, swinging = false, isBatter = false, celebrating = false) {
+        const jumpY = celebrating ? -Math.abs(Math.sin(Date.now() * 0.012)) * 6 : 0;
+        const py = y + jumpY;
 
-        if (isBatter) {
+        drawPixelRect(x + 2, py, 7, 7, "#1c2804");
+        drawPixelRect(x + 1, py + 8, 9, 12, "#1c2804");
+        const stepOffset = state.isRunning ? Math.sin(state.runProgress * Math.PI * 6) * 3 : 0;
+        drawPixelRect(x + 1, py + 20 + stepOffset * 0.4, 3, 9, "#1c2804");
+        drawPixelRect(x + 7, py + 20 - stepOffset * 0.4, 3, 9, "#1c2804");
+
+        if (celebrating) {
+          drawPixelRect(x - 3, py + 4, 3, 8, "#1c2804");
+          drawPixelRect(x + 11, py + 4, 3, 8, "#1c2804");
+        }
+
+        if (isBatter && !celebrating) {
           if (swinging) {
-            drawPixelRect(x - 6, y + 6, 12, 4, "#1c2804");
+            drawPixelRect(x - 6, py + 6, 12, 4, "#1c2804");
           } else {
-            drawPixelRect(x - 3, y + 10, 3, 14, "#1c2804");
+            drawPixelRect(x - 3, py + 10, 3, 14, "#1c2804");
           }
         }
       }
@@ -871,12 +1009,65 @@
         ctx.restore();
       }
 
+      function drawVictoryCelebration() {
+        if (!state.gameOver || state.celebrationTimer <= 0) return;
+        state.celebrationTimer -= 1;
+
+        const blink = Math.floor(Date.now() / 240) % 2 === 0;
+        const boxX = 34;
+        const boxY = 76;
+        const boxW = 214;
+        const boxH = 68;
+
+        drawPixelRect(boxX, boxY, boxW, boxH, blink ? "#9bc700" : "#b2df10");
+        ctx.strokeStyle = "#1c2804";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        const tx = boxX + 14;
+        const ty = boxY + 14;
+        drawPixelRect(tx + 2, ty, 12, 10, "#1c2804");
+        drawPixelRect(tx, ty + 2, 2, 5, "#1c2804");
+        drawPixelRect(tx + 14, ty + 2, 2, 5, "#1c2804");
+        drawPixelRect(tx + 6, ty + 10, 4, 5, "#1c2804");
+        drawPixelRect(tx + 2, ty + 15, 12, 3, "#1c2804");
+
+        for (let i = 0; i < 10; i++) {
+          const sx = boxX + 8 + ((i * 21 + Math.floor(Date.now() / 120) * 7) % (boxW - 16));
+          const sy = i % 2 === 0 ? boxY - 6 : boxY + boxH + 3;
+          drawPixelRect(sx, sy, 3, 3, "#1c2804");
+        }
+
+        ctx.fillStyle = "#1c2804";
+        ctx.font = "bold 13px monospace";
+        ctx.textAlign = "left";
+        const title =
+          state.winnerLabel === "TIE"
+            ? (lang === "bn" ? "ম্যাচ ড্র!" : "MATCH TIED!")
+            : (lang === "bn" ? `${state.winnerLabel} জিতেছে!` : `${state.winnerLabel} WINS!`);
+        ctx.fillText(title, boxX + 36, boxY + 26);
+
+        ctx.font = "bold 11px monospace";
+        const sub =
+          lang === "bn"
+            ? "নতুন ম্যাচ খেলতে বাটন চাপো"
+            : "Tap any key for next match";
+        ctx.fillText(sub, boxX + 36, boxY + 46);
+      }
+
       function updateAnimations() {
         let chaseFactor = 0;
 
         if (state.ballPhase === "incoming") {
           state.ballX += state.ballVx;
           state.ballY += state.ballVy;
+
+          // Spin turn after pitch bounce midpoint
+          if (!state.bouncedOnce && state.ballY >= (TOP_CREASE_Y + BOT_CREASE_Y) / 2) {
+            state.bouncedOnce = true;
+            state.ballVx += state.spinDrift;
+          }
+
           state.radarBallX += state.radarBallVx;
           state.radarBallY += state.radarBallVy;
 
@@ -1020,12 +1211,14 @@
         drawStumps(PITCH_CENTER_X, TOP_CREASE_Y - 12);
         drawStumps(PITCH_CENTER_X, BOT_CREASE_Y + 4);
 
-        drawPlayerSprite(BOWLER_HOME_X - 5, BOWLER_HOME_Y - 14, false, false);
+        const playerWon = state.gameOver && state.winnerLabel === (playerName || (lang === "bn" ? "তুমি" : "You"));
+        const akWon = state.gameOver && state.winnerLabel === "AK";
 
-        drawPlayerSprite(state.runnerX, state.runnerY - 14, false, false);
+        drawPlayerSprite(BOWLER_HOME_X - 5, BOWLER_HOME_Y - 14, false, false, akWon);
+        drawPlayerSprite(state.runnerX, state.runnerY - 14, false, false, playerWon);
         const swinging = state.batSwing > 0;
         if (state.batSwing > 0) state.batSwing -= 1;
-        drawPlayerSprite(state.batterX, state.batterY - 14, swinging, true);
+        drawPlayerSprite(state.batterX, state.batterY - 14, swinging, true, playerWon);
 
         if (state.ballPhase === "incoming" || state.ballPhase === "hit") {
           drawPixelRect(state.ballX - 3, state.ballY - 3, 6, 6, "#1c2804");
@@ -1040,13 +1233,9 @@
           ctx.font = "bold 11.5px monospace";
           ctx.textAlign = "left";
           ctx.fillText(state.flashText, 18, 27);
-        } else if (state.gameOver && state.resultBanner) {
-          drawPixelRect(14, 13, 218, 20, "#9bc700");
-          ctx.fillStyle = "#1c2804";
-          ctx.font = "bold 11.5px monospace";
-          ctx.textAlign = "left";
-          ctx.fillText(state.resultBanner, 18, 27);
         }
+
+        drawVictoryCelebration();
 
         requestAnimationFrame(drawScene);
       }
@@ -1067,6 +1256,13 @@
         });
       });
 
+      document.querySelectorAll("[data-overs]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const ov = parseInt(btn.getAttribute("data-overs"), 10);
+          setOvers(ov);
+        });
+      });
+
       soundBtn.addEventListener("click", () => {
         soundOn = !soundOn;
         updateHUD();
@@ -1076,7 +1272,9 @@
       langBtn.addEventListener("click", () => {
         lang = lang === "bn" ? "en" : "bn";
         if (!state.gameOver && state.flashTimer === 0 && state.ballPhase === "idle") {
-          statusEl.textContent = state.innings === 2 ? i18n[lang].akTurnStatus : i18n[lang].ready;
+          statusEl.textContent = state.innings === 2 ? i18n[lang].akTurnStatus(getBowlingModeText()) : i18n[lang].ready;
+        } else if (state.gameOver && state.resultBanner) {
+          finishMatch();
         }
         updateHUD();
       });
@@ -1094,4 +1292,4 @@
     })();
   </script>
 </body>
-      </html>
+            </html>
